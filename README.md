@@ -78,6 +78,11 @@ through Python instead, which works the same:
 The `samples/` folder holds two synthetic messages (entirely
 made up; no real patient data) to try it on.
 
+## License
+
+The free edition is open source under the Apache License 2.0.
+See the LICENSE file in this repo for the full text.
+
 ## The full edition
 
 Batch and folder mode, custom JSON profiles, field-by-field
