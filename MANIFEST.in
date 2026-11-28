@@ -1,0 +1,4 @@
+include README.md LICENSE pyproject.toml
+recursive-include samples *.hl7
+recursive-include docs *.html *.md
+recursive-include tests *.py

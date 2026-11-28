@@ -1,100 +1,158 @@
-# HL7Guard Free
+# HL7Guard
 
-HL7v2 validation and de-identification for the command line.
-Not another message viewer: a checker you can script and run
-in CI, with exit codes a pipeline can gate on.
+HL7v2 regression testing for CI: batch validation, consistent
+de-identification, capture diff, and edge-case generation. A command-line
+tool, not another message viewer. Everything runs locally and offline,
+with one exception you control: send delivers messages only to the
+receiver host and port you name. There is no cloud component and
+no telemetry.
 
-## What the free edition does
+## Why
+Interface teams already have editors. What breaks in production is a
+vendor build quietly changing output, a capture that cannot be shared
+because it contains patient data, and receivers that were never tested
+against bad input. HL7Guard is built for those three jobs, in batch,
+with exit codes a CI job can gate on.
 
-- `hl7guard validate <file>` reads the one HL7v2 message in a
-  file, and with `--builtin` checks it against the built-in ADT,
-  ORM, and ORU profiles (required segments and fields). A file
-  with no HL7 message in it is an error, never a pass.
-- `hl7guard anonymize <file>` de-identifies the one message in
-  a file. Names, patient IDs, dates of birth, addresses, phone
-  numbers, and the other covered identifier fields are replaced.
-  Replacements are seeded and consistent: with the same seed,
-  the same patient maps to the same fake patient.
-- `hl7guard-gui` opens a desktop window with the same two
-  operations, plus a viewer/editor: open a file and read each
-  message as labelled segments and fields (PID-5 shown as
-  Patient Name, and so on), make a minor edit, and save it.
+## Quickstart
+```bash
+pip install -e .
+hl7guard validate samples/synthetic_oru_r01.hl7 --builtin oru_r01
+hl7guard anonymize samples/synthetic_oru_r01.hl7 --seed my-project --out deidentified/
+hl7guard diff before.hl7 after.hl7
+hl7guard generate samples/synthetic_oru_r01.hl7 --builtin oru_r01 --out edge/
+hl7guard census samples/
+hl7guard gui
+```
+Every command above, and every other HL7Guard feature, is included
+for everyone: HL7Guard is open source under the Apache License 2.0
+and no license key is required (see Licensing). The GUI offers the
+same full operation list.
+Exit codes: 0 clean, 1 findings or differences found, 2 file/usage
+error.
+Input with no HL7 message in it (an empty file, a folder with no
+message files, text that is not HL7) is an exit 2 error, never a
+clean pass: a CI gate pointed at the wrong file goes red, not green.
 
-Exit codes: 0 clean, 1 validation errors found, 2 file or usage
-error. A file with no HL7 message in it exits 2, never a clean
-pass.
+## Commands
+- validate: check every message in a file or folder against a JSON profile
+  (required segments/fields, allowed code lists) or a built-in profile.
+  Built-in profiles cover ADT^A01 (admit), ADT^A02 (transfer), ADT^A03
+  (discharge), ADT^A08 (patient update), ORM^O01 (orders), and ORU^R01
+  (results), each with its event-specific required fields: a transfer
+  must carry an assigned location (PV1-3), a discharge a discharge
+  date/time (PV1-45), and an order an order control, a placer order
+  number, and a universal service ID (ORC-1, ORC-2, OBR-4). Profiles
+  match on message code and trigger event, and a message whose type
+  has no section in the selected profile is reported as not
+  validated, never silently passed. Validation checks the segments,
+  fields, and allowed values a profile declares; it is a profile
+  check, not full HL7 conformance validation.
+- anonymize: replace identifiers with seeded fakes. The same patient maps
+  to the same fake patient in every message, so multi-message flow still
+  tests correctly. Consistency is by identifier, not spelling: the same
+  MRN with or without assigning-authority components, a DOB written as a
+  date or a datetime, and a phone number with different punctuation all
+  map to one fake. Coverage includes the patient fields on PID
+  (identifiers including the legacy PID-2 and alternate PID-4, name,
+  alias, mother maiden name, DOB, address, phones, account, SSN, driver
+  license, mother identifier), the PV1 visit number, insured fields on
+  IN1, next-of-kin fields on NK1, and guarantor fields on GT1. A
+  de-identification aid, not a HIPAA certification: free-text fields can
+  contain identifiers, review output before sharing. Anonymized output
+  never overwrites the input file, and replacing an existing output
+  file takes --force.
+- diff: field-by-field comparison of two messages or two captures, matched
+  by MSH-10 control ID. A message with a control ID is only ever matched
+  with the same ID on the other side (duplicates pair in order, and each
+  message is matched at most once); unmatched messages are reported as
+  present on one side and absent on the other, never paired positionally
+  with an unrelated message. Messages with no control ID fall back to
+  position.
+- generate: labelled edge-case messages from a known-good one (missing
+  segment, emptied required field, bad code, bad datatype, unknown type).
+- census: what is actually in a capture: message counts by type, segment
+  inventory, sender/receiver summary, MSH-7 time window, and per-field
+  fill rates. The interface document the traffic supports, not the spec
+  a sender claims.
+- draft-profile: a starter validation profile drafted from a real
+  capture: per message type, the segments every message carries, the
+  fields that are reliably populated, and value lists pinned only for
+  repeating code-like fields. Loads directly with --profile.
+- watch: watch mode for live interface work. Polls a folder and
+  validates each new or changed file as it lands, printing findings
+  with timestamps; unchanged files are not re-reported.
+- viewer: a viewer/editor window in the desktop GUI showing each
+  message as labelled segments and fields, for verification and
+  minor edits. In the standard release zip the viewer/editor is
+  left out and a zip built with the viewer is also provided; the
+  viewer module is present in the source tree, so a direct
+  install from source includes it.
+- verify: a second pass over a de-identified capture, flagging values
+  that still look like real identifiers (identifier fields anonymize
+  should have rewritten, SSN and phone shapes anywhere), with masked
+  previews only.
+- send / listen: live MLLP testing. send delivers a file's messages to
+  a receiver and reports the ACK code per message; listen runs a
+  minimal capturing receiver that stores arrivals to a file and
+  answers AA. Plain sockets, no TLS (MLLP normally runs inside a VPN
+  or tunnel).
+- HTML reports: validate --html FILE and diff --html FILE write a
+  self-contained HTML report (inline styles, escaped data) for tickets
+  and CI artifacts.
+- gui: a desktop window over the main file operations (validate,
+  anonymize, diff, generate, census, verify, draft-profile)
+  (Tkinter, standard library only), launched with hl7guard gui
+  or hl7guard-gui. Watch mode and MLLP send/listen are command
+  line only.
 
-Validation checks the segments, fields, and allowed values the
-selected profile declares; it is a profile check, not full HL7
-conformance validation. A message whose type the selected
-profile does not cover is reported as not validated (exit 1),
-never silently passed.
+## Licensing
+HL7Guard is open source under the Apache License 2.0. Every
+feature is included for everyone, and no license key is
+required: batch/folder mode, diff, custom profiles, JSON and
+HTML reports, the edge-case generator, the capture census,
+profile drafting, watch mode, the verify pass, MLLP send and
+listen, the desktop GUI, and the viewer/editor. The full
+license text is in LICENSE, and docs/LICENSING.md summarizes
+the model, including the note on license keys from before
+the open source pivot. `hl7guard license` prints the
+open source status.
+Support: hl7guard-support@variantresearchgroup.com.
 
-Anonymize covers, on PID: the patient identifiers (including
-legacy PID-2 and alternate PID-4), patient name, alias, and
-mother maiden name, date of birth, address, home and business
-phones, account number, Social Security number, driver license,
-and mother identifier; the visit number on PV1; insured name,
-address, and policy holder ID on IN1; next-of-kin name, address,
-and phones on NK1; guarantor name, address, phones, and SSN on
-GT1. Messages that declare non-standard separators in their MSH
-header are read and rewritten with their own encoding
-characters. Output is written under the input's file name in
-the output folder, never over the input file itself; replacing
-an existing output file takes --force.
+## Packaging
+Packaging is done locally (see docs/PACKAGING.md): the version is
+single-sourced from the package, and
+`python scripts/build_release.py` builds a versioned Windows
+source zip with a SHA-256 sidecar in dist/. Installing from the
+GitHub source tree is the standard path; HL7Guard is not on
+PyPI yet.
 
-Everything runs locally and offline. Python 3.10 or newer, no
-third-party dependencies. The desktop window needs a working
-Tk installation and a graphical display; the command line
-needs neither.
+## Status
+v1.0.0, the first production release. It adds a desktop GUI, the
+capture census, the residual-identifier verify pass, MLLP send and
+listen for live interface testing, and HTML reports, and it hardens
+parsing for real captures (a UTF-8 BOM no longer hides the first
+message; MLLP-framed captures parse like plain ones). See
+CHANGELOG.md for the full history back to 0.1.0.
+Samples in this repo are synthetic and labelled synthetic.
+No real patient data belongs in this repo, ever.
 
-## Install
+## Get HL7Guard
+The source is public on GitHub at
+https://github.com/VariantResearch/hl7guard and installs
+straight from the repo:
 
-You need Python 3.10 or newer. Install straight from GitHub:
+```bash
+git clone https://github.com/VariantResearch/hl7guard.git
+cd hl7guard
+pip install .
+```
 
-    pip install "git+https://github.com/VariantResearch/hl7guard.git"
+Or install without cloning first:
 
-Or download the source first (the green Code button on the
-GitHub page, then Download ZIP), unzip it, open a terminal in
-the unzipped folder, and run:
+```bash
+pip install git+https://github.com/VariantResearch/hl7guard.git
+```
 
-    pip install .
-
-Either way, check the install worked:
-
-    hl7guard --version
-
-If the `hl7guard` command is not found on your machine, run it
-through Python instead, which works the same:
-
-    python -m hl7guard --version
-
-## Usage
-
-    hl7guard validate message.hl7
-    hl7guard validate message.hl7 --builtin adt_a01
-    hl7guard anonymize message.hl7 --seed "my-seed" --out cleaned/
-
-The `samples/` folder holds two synthetic messages (entirely
-made up; no real patient data) to try it on.
-
-## License
-
-The free edition is open source under the Apache License 2.0.
-See the LICENSE file in this repo for the full text.
-
-## The full edition
-
-Batch and folder mode, custom JSON profiles, field-by-field
-capture diff matched by message control ID, labelled edge-case
-message generation, a capture census, profile drafting, watch
-mode, a residual-identifier verify pass, live MLLP send and
-listen testing, and JSON and HTML reports are the full edition,
-sold as a one-time license (Solo and Team) at
-https://hl7guard.variantresearchgroup.com
-
-Support: hl7guard-support@variantresearchgroup.com
-
-One plain note: the anonymizer is a de-identification aid, not
-a HIPAA certification, so review de-identified output before
-sharing it.
+HL7Guard is free and open source under the Apache License 2.0.
+There are no paid tiers and no license keys.

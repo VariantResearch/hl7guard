@@ -1,28 +1,47 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "hl7guard"
 dynamic = ["version"]
-description = "HL7Guard Free: HL7v2 message validation and de-identification for the command line."
+description = "HL7v2 regression testing for CI: batch validation, consistent de-identification, capture diff, edge-case generation"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { file = "LICENSE" }
+license = {text = "Apache-2.0"}
+authors = [{name = "VariantResearch"}]
+keywords = ["hl7", "hl7v2", "testing", "ci", "de-identification"]
 classifiers = [
-    "Programming Language :: Python :: 3",
-    "Topic :: Scientific/Engineering :: Medical Science Apps.",
+  "Environment :: Console",
+  "License :: OSI Approved :: Apache Software License",
+  "Intended Audience :: Healthcare Industry",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development :: Testing",
 ]
+
+[project.urls]
+Homepage = "https://hl7guard.variantresearchgroup.com"
+Repository = "https://github.com/VariantResearch/hl7guard"
 
 [project.scripts]
 hl7guard = "hl7guard.cli:main"
 hl7guard-gui = "hl7guard.gui:main"
 
-[project.urls]
-Homepage = "https://hl7guard.variantresearchgroup.com"
+[project.optional-dependencies]
+dev = ["pytest>=8"]
 
 [tool.setuptools.dynamic]
-version = { attr = "hl7guard.__version__" }
+version = {attr = "hl7guard.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+# The full-edition suite lives in tests/ plus the internal
+# distribution checks. free/test_free.py is not part of it: that
+# file asserts the paid modules are absent, so it only passes
+# against a clean free-edition staging install, and it is run
+# that way before any public push.
+testpaths = ["tests", "internal"]
