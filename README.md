@@ -84,10 +84,8 @@ clean pass: a CI gate pointed at the wrong file goes red, not green.
   with timestamps; unchanged files are not re-reported.
 - viewer: a viewer/editor window in the desktop GUI showing each
   message as labelled segments and fields, for verification and
-  minor edits. In the standard release zip the viewer/editor is
-  left out and a zip built with the viewer is also provided; the
-  viewer module is present in the source tree, so a direct
-  install from source includes it.
+  minor edits. The viewer module is present in the source tree,
+  so a direct install from source includes it.
 - verify: a second pass over a de-identified capture, flagging values
   that still look like real identifiers (identifier fields anonymize
   should have rewritten, SSN and phone shapes anywhere), with masked
@@ -113,27 +111,22 @@ required: batch/folder mode, diff, custom profiles, JSON and
 HTML reports, the edge-case generator, the capture census,
 profile drafting, watch mode, the verify pass, MLLP send and
 listen, the desktop GUI, and the viewer/editor. The full
-license text is in LICENSE, and docs/LICENSING.md summarizes
-the model, including the note on license keys from before
-the open source pivot. `hl7guard license` prints the
-open source status.
+license text is in LICENSE. License keys from before the
+open source pivot no longer gate anything, because nothing
+is gated. `hl7guard license` prints the open source status.
 Support: hl7guard-support@variantresearchgroup.com.
 
 ## Packaging
-Packaging is done locally (see docs/PACKAGING.md): the version is
-single-sourced from the package, and
-`python scripts/build_release.py` builds a versioned Windows
-source zip with a SHA-256 sidecar in dist/. Installing from the
-GitHub source tree is the standard path; HL7Guard is not on
-PyPI yet.
+The version is single-sourced from the package. Installing
+from the GitHub source tree is the standard path; HL7Guard
+is not on PyPI yet.
 
 ## Status
 v1.0.0, the first production release. It adds a desktop GUI, the
 capture census, the residual-identifier verify pass, MLLP send and
 listen for live interface testing, and HTML reports, and it hardens
 parsing for real captures (a UTF-8 BOM no longer hides the first
-message; MLLP-framed captures parse like plain ones). See
-CHANGELOG.md for the full history back to 0.1.0.
+message; MLLP-framed captures parse like plain ones).
 Samples in this repo are synthetic and labelled synthetic.
 No real patient data belongs in this repo, ever.
 
